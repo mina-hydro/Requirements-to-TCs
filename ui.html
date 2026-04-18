@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TC Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a38;
+    --border2: #3a3a50;
+    --accent: #7c6dfa;
+    --accent2: #a594ff;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px; opacity: 0.3; pointer-events: none; z-index: 0;
+  }
+  .wrap { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; padding: 48px 24px 80px; }
+
+  header { margin-bottom: 48px; }
+  .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .logo-mark { width: 32px; height: 32px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 14px; font-weight: 500; color: #fff; }
+  .logo-text { font-size: 15px; font-weight: 500; color: var(--text); }
+  header p { font-size: 13px; color: var(--muted); padding-left: 42px; }
+
+  .pipeline { display: flex; align-items: center; margin-bottom: 40px; padding: 0 4px; }
+  .pipe-step { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: 1; }
+  .pipe-dot { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--border2); background: var(--surface); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; color: var(--muted); transition: all .3s; }
+  .pipe-dot.done { border-color: var(--green); background: #052010; color: var(--green); }
+  .pipe-dot.active { border-color: var(--accent); background: #1a1535; color: var(--accent2); box-shadow: 0 0 16px rgba(124,109,250,.25); }
+  .pipe-label { font-size: 10px; color: var(--muted); text-align: center; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; }
+  .pipe-label.active { color: var(--accent2); }
+  .pipe-label.done { color: var(--green); }
+  .pipe-line { flex: 1; height: 1.5px; background: var(--border); margin-bottom: 22px; transition: background .3s; }
+  .pipe-line.done { background: var(--green); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; margin-bottom: 16px; }
+  .card.hidden { display: none; }
+  .card-title { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .card-title .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .card-title .dot.green { background: var(--green); }
+  .card-title .dot.amber { background: var(--amber); }
+
+  .input-row { display: flex; gap: 10px; }
+  input[type="text"], textarea {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border2); border-radius: 10px;
+    padding: 12px 16px; font-family: var(--mono); font-size: 13px; color: var(--text); outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  input[type="text"]:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,109,250,.12); }
+  input[type="text"]::placeholder, textarea::placeholder { color: var(--muted); }
+  textarea { width: 100%; resize: vertical; min-height: 80px; font-family: var(--sans); font-size: 13px; line-height: 1.6; }
+
+  .btn { padding: 11px 18px; border-radius: 10px; border: none; font-family: var(--sans); font-size: 13px; font-weight: 500; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent2); }
+  .btn-approve { background: #052010; color: var(--green); border: 1px solid var(--green); flex: 1; }
+  .btn-approve:hover:not(:disabled) { background: #083018; }
+  .btn-ghost { background: var(--surface2); color: var(--muted); border: 1px solid var(--border2); }
+  .btn-ghost:hover:not(:disabled) { background: var(--border); color: var(--text); }
+  .btn-comment { background: #0d1a2e; color: #60a5fa; border: 1px solid #1e40af; }
+  .btn-comment:hover:not(:disabled) { background: #162035; }
+  .btn-send { background: var(--accent); color: #fff; padding: 10px 16px; border-radius: 8px; }
+  .btn-send:hover:not(:disabled) { background: var(--accent2); }
+  .btn-row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+
+  .findings { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; font-size: 13px; line-height: 1.8; color: var(--text); white-space: pre-wrap; max-height: 300px; overflow-y: auto; }
+
+  .ticket-pill { display: inline-flex; align-items: center; gap: 6px; background: #1a1535; border: 1px solid var(--accent); border-radius: 6px; padding: 4px 10px; font-family: var(--mono); font-size: 12px; color: var(--accent2); margin-bottom: 16px; }
+
+  /* comment posted banner */
+  .comment-banner { display: none; background: #0d1a2e; border: 1px solid #1e40af; border-radius: 8px; padding: 10px 14px; font-size: 13px; color: #60a5fa; margin-top: 10px; }
+
+  /* TC list */
+  .tc-list { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; margin-bottom: 20px; }
+  .tc-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; transition: border-color .2s; }
+  .tc-item:hover { border-color: var(--border2); }
+  .tc-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  .tc-title { font-size: 13px; font-weight: 500; color: var(--text); line-height: 1.4; }
+  .tc-type { font-size: 10px; font-weight: 500; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; flex-shrink: 0; }
+  .tc-type.positive { background: #052010; color: var(--green); }
+  .tc-type.negative { background: #1a0505; color: var(--red); }
+  .tc-type.edge { background: #1a1200; color: var(--amber); }
+  .tc-expected { font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+  /* AI refine chat */
+  .refine-panel { border-top: 1px solid var(--border); padding-top: 20px; margin-top: 4px; }
+  .refine-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+  .refine-label .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .chat-history { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-height: 220px; overflow-y: auto; }
+  .chat-msg { padding: 10px 14px; border-radius: 8px; font-size: 13px; line-height: 1.6; }
+  .chat-msg.user { background: #1a1535; color: var(--accent2); border: 1px solid #2d2060; align-self: flex-end; max-width: 85%; }
+  .chat-msg.ai { background: var(--surface2); color: var(--text); border: 1px solid var(--border); align-self: flex-start; max-width: 100%; }
+  .chat-input-row { display: flex; gap: 8px; align-items: flex-end; }
+  .chat-input-row textarea { min-height: 60px; flex: 1; }
+
+  /* success */
+  .success-block { display: flex; flex-direction: column; align-items: center; padding: 24px 0 8px; gap: 12px; text-align: center; }
+  .success-icon { width: 52px; height: 52px; background: #052010; border: 1.5px solid var(--green); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .success-title { font-size: 16px; font-weight: 600; color: var(--green); }
+  .success-sub { font-size: 13px; color: var(--muted); }
+  .subtask-pills { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 4px; }
+  .subtask-pill { background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; padding: 4px 10px; font-family: var(--mono); font-size: 12px; color: var(--accent2); }
+
+  .loader { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); padding: 8px 0; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-msg { background: #1a0505; border: 1px solid var(--red); border-radius: 10px; padding: 12px 16px; font-size: 13px; color: #fca5a5; margin-top: 12px; display: none; }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .fade-in { animation: fadeIn .4s ease forwards; }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">
+      <div class="logo-mark">TC</div>
+      <span class="logo-text">Jira TC Agent</span>
+    </div>
+    <p>AI-powered test case generation with human approval gates</p>
+  </header>
+
+  <div class="pipeline">
+    <div class="pipe-step">
+      <div class="pipe-dot active" id="dot-1">1</div>
+      <div class="pipe-label active" id="lbl-1">Fetch</div>
+    </div>
+    <div class="pipe-line" id="line-1"></div>
+    <div class="pipe-step">
+      <div class="pipe-dot" id="dot-2">2</div>
+      <div class="pipe-label" id="lbl-2">Review</div>
+    </div>
+    <div class="pipe-line" id="line-2"></div>
+    <div class="pipe-step">
+      <div class="pipe-dot" id="dot-3">3</div>
+      <div class="pipe-label" id="lbl-3">Generate</div>
+    </div>
+    <div class="pipe-line" id="line-3"></div>
+    <div class="pipe-step">
+      <div class="pipe-dot" id="dot-4">4</div>
+      <div class="pipe-label" id="lbl-4">Post to Jira</div>
+    </div>
+  </div>
+
+  <!-- Step 1: Input -->
+  <div class="card" id="card-input">
+    <div class="card-title"><span class="dot"></span>Jira ticket URL</div>
+    <div class="input-row">
+      <input type="text" id="ticket-url" placeholder="https://nadora.atlassian.net/browse/PROJ-1" />
+      <button class="btn btn-primary" id="btn-start" onclick="startRun()">Analyse</button>
+    </div>
+    <div class="error-msg" id="err-1"></div>
+  </div>
+
+  <!-- Step 2: Review findings -->
+  <div class="card hidden" id="card-review">
+    <div class="card-title"><span class="dot amber"></span>Requirement review</div>
+    <div class="ticket-pill" id="review-ticket-key"></div>
+    <div class="findings" id="review-findings"></div>
+
+    <div class="btn-row">
+      <button class="btn btn-comment" id="btn-post-comment" onclick="postFindingsComment()">
+        Post as Jira comment
+      </button>
+      <button class="btn btn-approve" onclick="approveReview()">
+        Approve — generate TCs
+      </button>
+    </div>
+    <div class="comment-banner" id="comment-banner">Findings posted as a comment on the Jira ticket.</div>
+    <div class="error-msg" id="err-2"></div>
+  </div>
+
+  <!-- Step 3: Test cases + AI refine chat -->
+  <div class="card hidden" id="card-tcs">
+    <div class="card-title"><span class="dot amber"></span>Generated test cases</div>
+    <div class="tc-list" id="tc-list"></div>
+
+    <!-- AI refine panel -->
+    <div class="refine-panel">
+      <div class="refine-label"><span class="dot"></span>Request changes from AI</div>
+      <div class="chat-history" id="chat-history"></div>
+      <div class="chat-input-row">
+        <textarea id="refine-input" placeholder="e.g. Add more edge cases for empty input, remove TC #3, make step descriptions shorter..."></textarea>
+        <button class="btn btn-send" id="btn-refine" onclick="sendRefineFeedback()">Send</button>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-approve" onclick="approveTCs()">Approve — post to Jira</button>
+    </div>
+    <div class="error-msg" id="err-3"></div>
+  </div>
+
+  <!-- Step 4: Done -->
+  <div class="card hidden" id="card-done">
+    <div class="success-block">
+      <div class="success-icon">✓</div>
+      <div class="success-title">Test cases posted to Jira</div>
+      <div class="success-sub" id="done-sub"></div>
+      <div class="subtask-pills" id="subtask-pills"></div>
+      <button class="btn btn-primary" style="margin-top:16px" onclick="resetAll()">Run another ticket</button>
+    </div>
+  </div>
+
+  <!-- Loader -->
+  <div class="card hidden" id="card-loading">
+    <div class="loader">
+      <div class="spinner"></div>
+      <span id="loading-msg">Working...</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const API = 'http://localhost:8000';
+  let threadId = '';
+
+  function showLoader(msg) {
+    document.getElementById('loading-msg').textContent = msg;
+    document.getElementById('card-loading').classList.remove('hidden');
+  }
+  function hideLoader() {
+    document.getElementById('card-loading').classList.add('hidden');
+  }
+  function showError(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+  function hideError(id) {
+    document.getElementById(id).style.display = 'none';
+  }
+  function setPipeline(active) {
+    for (let i = 1; i <= 4; i++) {
+      const dot = document.getElementById('dot-' + i);
+      const lbl = document.getElementById('lbl-' + i);
+      dot.className = 'pipe-dot';
+      lbl.className = 'pipe-label';
+      if (i < active) { dot.classList.add('done'); lbl.classList.add('done'); }
+      else if (i === active) { dot.classList.add('active'); lbl.classList.add('active'); }
+    }
+    for (let i = 1; i <= 3; i++) {
+      document.getElementById('line-' + i).className = 'pipe-line' + (i < active ? ' done' : '');
+    }
+  }
+
+  async function startRun() {
+    const url = document.getElementById('ticket-url').value.trim();
+    if (!url) return;
+    hideError('err-1');
+    document.getElementById('btn-start').disabled = true;
+    showLoader('Fetching ticket and reviewing requirements...');
+    setPipeline(1);
+    try {
+      const res = await fetch(API + '/run/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jira_ticket_url: url })
+      });
+      const data = await res.json();
+      hideLoader();
+      if (!res.ok) {
+        showError('err-1', data.detail || 'Something went wrong');
+        document.getElementById('btn-start').disabled = false;
+        return;
+      }
+      threadId = data.thread_id;
+      document.getElementById('review-ticket-key').textContent = data.ticket_key + ' — ' + data.ticket_summary;
+      document.getElementById('review-findings').textContent = data.review_findings;
+      document.getElementById('card-review').classList.remove('hidden');
+      document.getElementById('card-review').classList.add('fade-in');
+      setPipeline(2);
+    } catch (e) {
+      hideLoader();
+      showError('err-1', 'Cannot reach server at localhost:8000 — is it running?');
+      document.getElementById('btn-start').disabled = false;
+    }
+  }
+
+  async function postFindingsComment() {
+    hideError('err-2');
+    const btn = document.getElementById('btn-post-comment');
+    btn.disabled = true;
+    btn.textContent = 'Posting...';
+    try {
+      const res = await fetch(API + '/run/post-findings-comment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ thread_id: threadId })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showError('err-2', data.detail || 'Failed to post comment');
+        btn.disabled = false;
+        btn.textContent = 'Post as Jira comment';
+        return;
+      }
+      btn.textContent = 'Posted';
+      document.getElementById('comment-banner').style.display = 'block';
+    } catch (e) {
+      showError('err-2', 'Request failed: ' + e.message);
+      btn.disabled = false;
+      btn.textContent = 'Post as Jira comment';
+    }
+  }
+
+  async function approveReview() {
+    hideError('err-2');
+    document.querySelectorAll('#card-review .btn').forEach(b => b.disabled = true);
+    showLoader('Generating test cases with AI...');
+    setPipeline(3);
+    try {
+      const res = await fetch(API + '/run/approve-review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ thread_id: threadId, approved: true })
+      });
+      const data = await res.json();
+      hideLoader();
+      if (!res.ok) {
+        showError('err-2', data.detail || 'Something went wrong');
+        document.querySelectorAll('#card-review .btn').forEach(b => b.disabled = false);
+        return;
+      }
+      renderTCs(data.test_cases);
+      document.getElementById('chat-history').innerHTML = '';
+      document.getElementById('card-tcs').classList.remove('hidden');
+      document.getElementById('card-tcs').classList.add('fade-in');
+      document.getElementById('card-tcs').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setPipeline(3);
+    } catch (e) {
+      hideLoader();
+      showError('err-2', 'Request failed: ' + e.message);
+      document.querySelectorAll('#card-review .btn').forEach(b => b.disabled = false);
+    }
+  }
+
+  function renderTCs(tcs) {
+    const list = document.getElementById('tc-list');
+    list.innerHTML = '';
+    tcs.forEach((tc, i) => {
+      const typeClass = tc.type === 'positive' ? 'positive' : tc.type === 'negative' ? 'negative' : 'edge';
+      const div = document.createElement('div');
+      div.className = 'tc-item fade-in';
+      div.style.animationDelay = (i * 0.05) + 's';
+      div.innerHTML = `
+        <div class="tc-header">
+          <div class="tc-title">${tc.title}</div>
+          <span class="tc-type ${typeClass}">${tc.type}</span>
+        </div>
+        <div class="tc-expected">${tc.expected_result}</div>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  async function sendRefineFeedback() {
+    const input = document.getElementById('refine-input');
+    const feedback = input.value.trim();
+    if (!feedback) return;
+
+    const history = document.getElementById('chat-history');
+
+    // Show user message
+    const userMsg = document.createElement('div');
+    userMsg.className = 'chat-msg user fade-in';
+    userMsg.textContent = feedback;
+    history.appendChild(userMsg);
+    history.scrollTop = history.scrollHeight;
+
+    input.value = '';
+    document.getElementById('btn-refine').disabled = true;
+    showLoader('AI is refining your test cases...');
+
+    try {
+      const res = await fetch(API + '/run/refine-tcs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ thread_id: threadId, feedback })
+      });
+      const data = await res.json();
+      hideLoader();
+      document.getElementById('btn-refine').disabled = false;
+
+      if (!res.ok) {
+        const aiMsg = document.createElement('div');
+        aiMsg.className = 'chat-msg ai fade-in';
+        aiMsg.textContent = 'Error: ' + (data.detail || 'Something went wrong');
+        history.appendChild(aiMsg);
+        return;
+      }
+
+      // Show AI confirmation
+      const aiMsg = document.createElement('div');
+      aiMsg.className = 'chat-msg ai fade-in';
+      aiMsg.textContent = `Done — updated ${data.test_cases.length} test cases based on your feedback.`;
+      history.appendChild(aiMsg);
+      history.scrollTop = history.scrollHeight;
+
+      renderTCs(data.test_cases);
+
+    } catch (e) {
+      hideLoader();
+      document.getElementById('btn-refine').disabled = false;
+      const aiMsg = document.createElement('div');
+      aiMsg.className = 'chat-msg ai';
+      aiMsg.textContent = 'Request failed: ' + e.message;
+      history.appendChild(aiMsg);
+    }
+  }
+
+  async function approveTCs() {
+    hideError('err-3');
+    document.querySelectorAll('#card-tcs .btn').forEach(b => b.disabled = true);
+    showLoader('Posting test cases to Jira...');
+    setPipeline(4);
+    try {
+      const res = await fetch(API + '/run/approve-tcs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ thread_id: threadId, approved: true })
+      });
+      const data = await res.json();
+      hideLoader();
+      if (!res.ok) {
+        showError('err-3', data.detail || 'Something went wrong');
+        document.querySelectorAll('#card-tcs .btn').forEach(b => b.disabled = false);
+        return;
+      }
+      const keys = data.created_subtasks || [];
+      document.getElementById('done-sub').textContent = keys.length + ' subtasks created successfully';
+      const pills = document.getElementById('subtask-pills');
+      pills.innerHTML = keys.map(k => `<span class="subtask-pill">${k}</span>`).join('');
+      document.getElementById('card-done').classList.remove('hidden');
+      document.getElementById('card-done').classList.add('fade-in');
+      document.getElementById('card-done').scrollIntoView({ behavior: 'smooth' });
+      setPipeline(5);
+    } catch (e) {
+      hideLoader();
+      showError('err-3', 'Request failed: ' + e.message);
+      document.querySelectorAll('#card-tcs .btn').forEach(b => b.disabled = false);
+    }
+  }
+
+  function resetAll() {
+    threadId = '';
+    document.getElementById('ticket-url').value = '';
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-post-comment').disabled = false;
+    document.getElementById('btn-post-comment').textContent = 'Post as Jira comment';
+    document.getElementById('comment-banner').style.display = 'none';
+    document.getElementById('chat-history').innerHTML = '';
+    ['card-review','card-tcs','card-done','card-loading'].forEach(id => {
+      document.getElementById(id).classList.add('hidden');
+    });
+    hideError('err-1'); hideError('err-2'); hideError('err-3');
+    setPipeline(1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  document.getElementById('ticket-url').addEventListener('keydown', e => {
+    if (e.key === 'Enter') startRun();
+  });
+  document.getElementById('refine-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendRefineFeedback(); }
+  });
+</script>
+</body>
+</html>
